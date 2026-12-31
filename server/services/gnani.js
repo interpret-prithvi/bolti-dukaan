@@ -1,6 +1,22 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
-export async function transcribeAudio(filePath, originalName = 'clip.wav') {
+// Map file extensions to the MIME type Gnani / ffmpeg expects.
+// MediaRecorder on Chrome/Safari outputs webm (Opus); Firefox can output ogg.
+function mimeForFile(filename) {
+  const ext = path.extname(filename).toLowerCase();
+  const map = {
+    '.webm': 'audio/webm',
+    '.ogg':  'audio/ogg',
+    '.wav':  'audio/wav',
+    '.mp3':  'audio/mpeg',
+    '.m4a':  'audio/mp4',
+    '.mp4':  'audio/mp4',
+  };
+  return map[ext] ?? 'audio/webm';
+}
+
+export async function transcribeAudio(filePath, originalName = 'clip.webm') {
   if (process.env.MOCK_GNANI === 'true' || !process.env.GNANI_API_KEY) {
     return {
       success: true,
@@ -10,9 +26,12 @@ export async function transcribeAudio(filePath, originalName = 'clip.wav') {
     };
   }
 
+  const buffer   = fs.readFileSync(filePath);
+  const mime     = mimeForFile(originalName);
+  const audioBlob = new Blob([buffer], { type: mime });
+
   const form = new FormData();
-  const buffer = fs.readFileSync(filePath);
-  form.append('audio_file', new Blob([buffer]), originalName);
+  form.append('audio_file', audioBlob, originalName);
   form.append('model', 'prisma-v3.0');
   form.append('language_code', 'indic-auto');
 

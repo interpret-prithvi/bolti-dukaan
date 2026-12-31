@@ -30,12 +30,12 @@ export default function App() {
 
   useEffect(() => { loadInventory(); loadHistory(); }, [loadInventory, loadHistory]);
 
-  async function handleCommand({ type, value }) {
+  async function handleCommand({ type, value, filename }) {
     setLoading(true);
     setResult(null);
     try {
       const res = type === 'audio'
-        ? await sendAudioCommand(value)
+        ? await sendAudioCommand(value, filename)
         : await sendTextCommand(value);
 
       setResult(res);

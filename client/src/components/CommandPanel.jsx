@@ -28,8 +28,8 @@ export default function CommandPanel({ onResult, loading }) {
 
   async function handleMicClick() {
     if (recording) {
-      const blob = await stopRecording();
-      if (blob) await onResult({ type: 'audio', value: blob });
+      const result = await stopRecording();
+      if (result) await onResult({ type: 'audio', value: result.blob, filename: result.filename });
     } else {
       await startRecording();
     }
