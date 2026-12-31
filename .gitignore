@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# SQLite database
+server/inventory.db
+
+# uploaded audio temp files
+server/uploads/
+
+# env files — never commit secrets
+.env
+server/.env
+client/.env
+
+# build output
+client/dist/
+
+# OS / editor
+.DS_Store
+*.swp
+.vscode/
