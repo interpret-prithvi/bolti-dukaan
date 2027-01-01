@@ -1,62 +1,40 @@
 import { useRef, useState, useEffect } from 'react';
 
-// ── WAV encoder ──────────────────────────────────────────────────────────────
-// Converts a decoded AudioBuffer → 16-bit PCM WAV Blob.
-// Gnani supported formats: flac, mp3, ogg, m4a, wav, aac.  WAV is safest.
+// Float32 PCM → 16-bit PCM WAV blob
 function audioBufferToWav(buffer) {
-  const numChannels = 1;                        // mono — STT doesn't need stereo
-  const sampleRate  = buffer.sampleRate;
-  const samples     = buffer.getChannelData(0); // first channel only
-  const pcm         = new Int16Array(samples.length);
-
-  // Float32 → Int16
+  const samples    = buffer.getChannelData(0);
+  const pcm        = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));
-    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    pcm[i]  = s < 0 ? s * 0x8000 : s * 0x7fff;
   }
-
-  const dataBytes  = pcm.buffer.byteLength;
-  const wavBuffer  = new ArrayBuffer(44 + dataBytes);
-  const view       = new DataView(wavBuffer);
-
-  function writeStr(offset, str) {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-  }
-  function writeU16(offset, v) { view.setUint16(offset, v, true); }
-  function writeU32(offset, v) { view.setUint32(offset, v, true); }
-
-  writeStr(0,  'RIFF');
-  writeU32(4,  36 + dataBytes);
-  writeStr(8,  'WAVE');
-  writeStr(12, 'fmt ');
-  writeU32(16, 16);                              // PCM chunk size
-  writeU16(20, 1);                               // PCM format
-  writeU16(22, numChannels);
-  writeU32(24, sampleRate);
-  writeU32(28, sampleRate * numChannels * 2);    // byte rate
-  writeU16(32, numChannels * 2);                 // block align
-  writeU16(34, 16);                              // bits per sample
-  writeStr(36, 'data');
-  writeU32(40, dataBytes);
-
-  new Int16Array(wavBuffer, 44).set(pcm);
-  return new Blob([wavBuffer], { type: 'audio/wav' });
+  const dataBytes = pcm.buffer.byteLength;
+  const wav       = new ArrayBuffer(44 + dataBytes);
+  const v         = new DataView(wav);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + dataBytes, true);
+  str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, buffer.sampleRate, true);
+  v.setUint32(28, buffer.sampleRate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, dataBytes, true);
+  new Int16Array(wav, 44).set(pcm);
+  return new Blob([wav], { type: 'audio/wav' });
 }
 
-// Decode the raw MediaRecorder blob → WAV blob via Web Audio API
-async function convertToWav(rawBlob) {
-  const arrayBuffer  = await rawBlob.arrayBuffer();
-  const audioCtx     = new AudioContext();
-  const decoded      = await audioCtx.decodeAudioData(arrayBuffer);
-  audioCtx.close();
+async function toWav(blob) {
+  const ctx     = new AudioContext();
+  const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+  ctx.close();
   return audioBufferToWav(decoded);
 }
 
-// ── hook ─────────────────────────────────────────────────────────────────────
 export function useRecorder() {
-  const [recording, setRecording] = useState(false);
-  const [elapsed,   setElapsed]   = useState(0);
+  const [recording,  setRecording]  = useState(false);
   const [converting, setConverting] = useState(false);
+  const [elapsed,    setElapsed]    = useState(0);
+  const [micError,   setMicError]   = useState(null);
   const mediaRef  = useRef(null);
   const chunksRef = useRef([]);
   const timerRef  = useRef(null);
@@ -72,14 +50,23 @@ export function useRecorder() {
   }, [recording]);
 
   async function startRecording() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    // Let the browser pick whatever container it supports natively
-    const mr = new MediaRecorder(stream);
-    chunksRef.current = [];
-    mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
-    mr.start();
-    mediaRef.current = mr;
-    setRecording(true);
+    setMicError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr     = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mr.start();
+      mediaRef.current = mr;
+      setRecording(true);
+    } catch (err) {
+      const msg = err.name === 'NotAllowedError'
+        ? 'Microphone blocked. Allow mic access in your browser and try again.'
+        : err.name === 'NotFoundError'
+        ? 'No microphone found. Plug one in or use the text input below.'
+        : `Mic error: ${err.message}`;
+      setMicError(msg);
+    }
   }
 
   function stopRecording() {
@@ -90,18 +77,12 @@ export function useRecorder() {
         mr.stream.getTracks().forEach((t) => t.stop());
         mediaRef.current = null;
         setRecording(false);
-
-        // Collect whatever the browser produced (webm, ogg, …)
-        const rawBlob = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
-
-        // Convert to 16-bit PCM WAV so Gnani accepts it
+        const raw = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
         setConverting(true);
         try {
-          const wavBlob = await convertToWav(rawBlob);
-          resolve({ blob: wavBlob, filename: 'clip.wav' });
-        } catch (err) {
-          console.error('WAV conversion failed, sending raw:', err);
-          resolve({ blob: rawBlob, filename: 'clip.webm' });
+          resolve({ blob: await toWav(raw), filename: 'clip.wav' });
+        } catch {
+          resolve({ blob: raw, filename: 'clip.webm' });
         } finally {
           setConverting(false);
         }
@@ -110,5 +91,5 @@ export function useRecorder() {
     });
   }
 
-  return { recording, elapsed, converting, startRecording, stopRecording };
+  return { recording, converting, elapsed, micError, startRecording, stopRecording };
 }

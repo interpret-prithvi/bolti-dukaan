@@ -2,22 +2,20 @@ import { useState } from 'react';
 import { useRecorder } from '../hooks/useRecorder';
 
 const SAMPLES = [
-  'Sold 5 packets of rice',
-  'Restock 10 kg sugar',
-  'Check milk stock',
-  'Give 3 bottles of oil',
-  'Add 20 packets of rice',
+  { label: '📉 Sold 5 rice',        text: 'Sold 5 packets of rice' },
+  { label: '📦 Restock 10 sugar',   text: 'Restock 10 kg sugar' },
+  { label: '🔍 Check milk',         text: 'Check milk stock' },
+  { label: '📉 Give 3 oil',         text: 'Give 3 bottles of oil' },
+  { label: '📦 Add 20 rice',        text: 'Add 20 packets of rice' },
 ];
 
 function fmt(s) {
-  const m = String(Math.floor(s / 60)).padStart(2, '0');
-  const sec = String(s % 60).padStart(2, '0');
-  return `${m}:${sec}`;
+  return `${String(Math.floor(s / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
 }
 
 export default function CommandPanel({ onResult, loading }) {
   const [text, setText] = useState('');
-  const { recording, elapsed, converting, startRecording, stopRecording } = useRecorder();
+  const { recording, converting, elapsed, micError, startRecording, stopRecording } = useRecorder();
 
   async function handleText(e) {
     e.preventDefault();
@@ -26,51 +24,54 @@ export default function CommandPanel({ onResult, loading }) {
     setText('');
   }
 
-  async function handleMicClick() {
+  async function handleMic() {
     if (recording) {
-      const result = await stopRecording();
-      if (result) await onResult({ type: 'audio', value: result.blob, filename: result.filename });
+      const res = await stopRecording();
+      if (res) await onResult({ type: 'audio', value: res.blob, filename: res.filename });
     } else {
       await startRecording();
     }
   }
 
+  const busy = loading || converting;
+
   return (
     <div className="cmd-panel">
-      {/* ── mic ── */}
-      <div className="mic-wrap">
+
+      {/* ── big mic button ── */}
+      <div className="mic-center">
         <button
-          className={`mic-btn${recording ? ' mic-btn--rec' : ''}`}
-          onClick={handleMicClick}
-          disabled={loading}
-          aria-label={recording ? 'Stop recording' : 'Start recording'}
+          className={`mic-fab${recording ? ' mic-fab--rec' : ''}${converting ? ' mic-fab--enc' : ''}`}
+          onClick={handleMic}
+          disabled={busy}
+          aria-label={recording ? 'Stop' : 'Record'}
         >
-          <span className="mic-icon">{recording ? '⏹' : '🎙'}</span>
-          <span className="mic-label">{recording ? 'Stop' : 'Record'}</span>
+          {converting
+            ? <span className="fab-icon">⏳</span>
+            : recording
+            ? <span className="fab-icon">⏹</span>
+            : <span className="fab-icon">🎙</span>}
+          <span className="fab-label">
+            {converting ? 'Encoding…' : recording ? `Stop  ${fmt(elapsed)}` : 'Hold to speak'}
+          </span>
         </button>
 
-        {recording && (
-          <span className="rec-status">
-            <span className="rec-dot" />
-            <span className="rec-timer num">{fmt(elapsed)}</span>
-          </span>
-        )}
-        {converting && <span className="rec-status">⏳ Encoding…</span>}
+        {micError && <p className="mic-error">{micError}</p>}
       </div>
 
       {/* ── divider ── */}
-      <div className="cmd-divider"><span>or type a command</span></div>
+      <div className="cmd-divider"><span>or type below</span></div>
 
       {/* ── text input ── */}
       <form className="text-row" onSubmit={handleText}>
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder='e.g. "Sold 5 packets of rice"'
-          disabled={loading}
+          placeholder='e.g. "bhai paanch chawal de do"'
+          disabled={busy}
           className="cmd-input"
         />
-        <button type="submit" className="send-btn" disabled={loading || !text.trim()}>
+        <button type="submit" className="send-btn" disabled={busy || !text.trim()}>
           Send
         </button>
       </form>
@@ -80,12 +81,12 @@ export default function CommandPanel({ onResult, loading }) {
       <div className="samples">
         {SAMPLES.map((s) => (
           <button
-            key={s}
+            key={s.text}
             className="sample-btn"
-            disabled={loading}
-            onClick={() => onResult({ type: 'text', value: s })}
+            disabled={busy}
+            onClick={() => onResult({ type: 'text', value: s.text })}
           >
-            {s}
+            {s.label}
           </button>
         ))}
       </div>
