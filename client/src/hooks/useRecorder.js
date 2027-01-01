@@ -1,9 +1,9 @@
 import { useRef, useState, useEffect } from 'react';
 
-// Float32 PCM → 16-bit PCM WAV blob
+// ── WAV encoder ───────────────────────────────────────────────────────────────
 function audioBufferToWav(buffer) {
-  const samples    = buffer.getChannelData(0);
-  const pcm        = new Int16Array(samples.length);
+  const samples  = buffer.getChannelData(0);
+  const pcm      = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) {
     const s = Math.max(-1, Math.min(1, samples[i]));
     pcm[i]  = s < 0 ? s * 0x8000 : s * 0x7fff;
@@ -30,14 +30,26 @@ async function toWav(blob) {
   return audioBufferToWav(decoded);
 }
 
+// ── browser SpeechRecognition fallback ───────────────────────────────────────
+function browserSTT() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const rec = new SR();
+  rec.lang         = 'hi-IN';   // handles Hindi + Hinglish + English
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  return rec;
+}
+
 export function useRecorder() {
   const [recording,  setRecording]  = useState(false);
   const [converting, setConverting] = useState(false);
   const [elapsed,    setElapsed]    = useState(0);
   const [micError,   setMicError]   = useState(null);
-  const mediaRef  = useRef(null);
-  const chunksRef = useRef([]);
-  const timerRef  = useRef(null);
+  const mediaRef    = useRef(null);
+  const chunksRef   = useRef([]);
+  const timerRef    = useRef(null);
+  const startTimeRef = useRef(null);
 
   useEffect(() => {
     if (recording) {
@@ -54,17 +66,17 @@ export function useRecorder() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr     = new MediaRecorder(stream);
-      chunksRef.current = [];
+      chunksRef.current  = [];
+      startTimeRef.current = Date.now();
       mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       mr.start();
       mediaRef.current = mr;
       setRecording(true);
     } catch (err) {
-      const msg = err.name === 'NotAllowedError'
-        ? 'Microphone blocked. Allow mic access in your browser and try again.'
-        : err.name === 'NotFoundError'
-        ? 'No microphone found. Plug one in or use the text input below.'
-        : `Mic error: ${err.message}`;
+      const msg =
+        err.name === 'NotAllowedError' ? 'Microphone blocked — allow mic access in your browser settings.' :
+        err.name === 'NotFoundError'   ? 'No microphone found — use the text input below.' :
+        `Mic error: ${err.message}`;
       setMicError(msg);
     }
   }
@@ -73,23 +85,48 @@ export function useRecorder() {
     return new Promise((resolve) => {
       const mr = mediaRef.current;
       if (!mr) return resolve(null);
-      mr.onstop = async () => {
-        mr.stream.getTracks().forEach((t) => t.stop());
-        mediaRef.current = null;
-        setRecording(false);
-        const raw = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
-        setConverting(true);
-        try {
-          resolve({ blob: await toWav(raw), filename: 'clip.wav' });
-        } catch {
-          resolve({ blob: raw, filename: 'clip.webm' });
-        } finally {
-          setConverting(false);
-        }
-      };
-      mr.stop();
+
+      // Gnani needs at least 1.5 seconds of audio — enforce minimum
+      const elapsed = Date.now() - (startTimeRef.current || Date.now());
+      const remaining = Math.max(0, 1500 - elapsed);
+
+      setTimeout(() => {
+        mr.onstop = async () => {
+          mr.stream.getTracks().forEach((t) => t.stop());
+          mediaRef.current = null;
+          setRecording(false);
+
+          const raw = new Blob(chunksRef.current, { type: mr.mimeType || 'audio/webm' });
+
+          // Check blob has actual audio data
+          if (raw.size < 1000) {
+            setMicError('Recording too short — speak for at least 1-2 seconds.');
+            return resolve(null);
+          }
+
+          setConverting(true);
+          try {
+            resolve({ blob: await toWav(raw), filename: 'clip.wav' });
+          } catch {
+            resolve({ blob: raw, filename: 'clip.webm' });
+          } finally {
+            setConverting(false);
+          }
+        };
+        mr.stop();
+      }, remaining);
     });
   }
 
-  return { recording, converting, elapsed, micError, startRecording, stopRecording };
+  // Browser SpeechRecognition — used as fallback when Gnani fails
+  function startBrowserSTT(onResult, onError) {
+    const rec = browserSTT();
+    if (!rec) { onError('Browser STT not supported'); return null; }
+    rec.onresult = (e) => onResult(e.results[0][0].transcript);
+    rec.onerror  = (e) => onError(e.error);
+    rec.start();
+    return rec;
+  }
+
+  return { recording, converting, elapsed, micError, startRecording, stopRecording, startBrowserSTT };
 }

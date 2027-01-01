@@ -5,6 +5,7 @@ import InventoryTable     from './components/InventoryTable';
 import TransactionHistory from './components/TransactionHistory';
 import CommandPanel       from './components/CommandPanel';
 import ResultCard         from './components/ResultCard';
+import HowItWorks        from './components/HowItWorks';
 import './App.css';
 
 const SERVER = 'localhost:5001';
@@ -167,6 +168,7 @@ export default function App() {
               ? <InventoryTable items={inventory} updatedId={updatedId} />
               : <TransactionHistory history={history} />}
           </div>
+          <HowItWorks />
         </section>
       </main>
     </div>

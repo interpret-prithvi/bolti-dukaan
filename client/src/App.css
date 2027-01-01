@@ -99,36 +99,42 @@ body {
   padding-bottom: .5rem;
 }
 
-/* ── how it works ────────────────────────────────────────── */
-.how-it-works {
-  display: flex; flex-direction: column; gap: .55rem;
-  margin-bottom: .3rem;
+/* ── how it works (below inventory) ─────────────────────── */
+.how-wrap {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.2rem;
+  box-shadow: var(--shadow);
 }
+.how-title {
+  font-size: .72rem; font-weight: 700; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--muted);
+  margin-bottom: .8rem; border-bottom: 1px solid var(--border);
+  padding-bottom: .5rem;
+}
+.how-it-works { display: flex; flex-direction: column; gap: .55rem; }
 
 .how-card {
   display: flex; align-items: flex-start; gap: .75rem;
-  background: var(--canvas);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: .7rem .85rem;
+  background: var(--canvas); border: 1px solid var(--border);
+  border-radius: 9px; padding: .7rem .85rem;
   transition: background .15s;
 }
 .how-card:hover { background: #EDE8DC; }
 
+.how-left {
+  display: flex; flex-direction: column; align-items: center;
+  gap: .2rem; flex-shrink: 0;
+}
 .how-step {
-  font-family: var(--num);
-  font-size: .65rem; font-weight: 800;
+  font-family: var(--num); font-size: .62rem; font-weight: 800;
   color: var(--terra); letter-spacing: .06em;
-  flex-shrink: 0; margin-top: .1rem;
-  min-width: 20px;
 }
-.how-icon  { font-size: 1.2rem; flex-shrink: 0; line-height: 1.2; }
+.how-icon  { font-size: 1.15rem; line-height: 1; }
 .how-body  { display: flex; flex-direction: column; gap: .15rem; }
-.how-heading {
-  font-size: .78rem; font-weight: 700; color: var(--ink);
-  letter-spacing: .01em;
-}
-.how-text  { font-size: .75rem; color: var(--muted); line-height: 1.5; }
+.how-heading { font-size: .8rem; font-weight: 700; color: var(--ink); }
+.how-text    { font-size: .75rem; color: var(--muted); line-height: 1.5; }
 
 /* ── mic hint + examples ─────────────────────────────────── */
 .mic-hint {
