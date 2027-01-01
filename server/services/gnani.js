@@ -1,22 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Map file extensions to the MIME type Gnani / ffmpeg expects.
-// MediaRecorder on Chrome/Safari outputs webm (Opus); Firefox can output ogg.
+// Gnani supported formats: flac, mp3, ogg, m4a, wav, aac
 function mimeForFile(filename) {
   const ext = path.extname(filename).toLowerCase();
   const map = {
-    '.webm': 'audio/webm',
-    '.ogg':  'audio/ogg',
     '.wav':  'audio/wav',
     '.mp3':  'audio/mpeg',
+    '.ogg':  'audio/ogg',
     '.m4a':  'audio/mp4',
-    '.mp4':  'audio/mp4',
+    '.aac':  'audio/aac',
+    '.flac': 'audio/flac',
   };
-  return map[ext] ?? 'audio/webm';
+  return map[ext] ?? 'audio/wav';
 }
 
-export async function transcribeAudio(filePath, originalName = 'clip.webm') {
+export async function transcribeAudio(filePath, originalName = 'clip.wav') {
   if (process.env.MOCK_GNANI === 'true' || !process.env.GNANI_API_KEY) {
     return {
       success: true,
@@ -26,8 +25,8 @@ export async function transcribeAudio(filePath, originalName = 'clip.webm') {
     };
   }
 
-  const buffer   = fs.readFileSync(filePath);
-  const mime     = mimeForFile(originalName);
+  const buffer    = fs.readFileSync(filePath);
+  const mime      = mimeForFile(originalName);
   const audioBlob = new Blob([buffer], { type: mime });
 
   const form = new FormData();

@@ -18,6 +18,8 @@ export default function ResultCard({ result, onReplay }) {
     ? `${Math.round(sttMeta.end_to_end_latency * 1000)}ms`
     : null;
 
+  const parserSource = command?._source; // 'llm' | 'regex' | undefined
+
   const actionColor = {
     sale:    'chip--sale',
     restock: 'chip--restock',
@@ -29,10 +31,19 @@ export default function ResultCard({ result, onReplay }) {
       {/* header row */}
       <div className="receipt-head">
         <span className="receipt-title">Last command</span>
-        <span className={`stt-pill${isMock ? ' stt-pill--mock' : ' stt-pill--live'}`}>
-          {isMock ? '🧪 mock' : `🟢 ${model}`}
-          {latency && <span className="num stt-latency"> · {latency}</span>}
-        </span>
+        <div className="receipt-pills">
+          {/* STT pill */}
+          <span className={`stt-pill${isMock ? ' stt-pill--mock' : ' stt-pill--live'}`}>
+            {isMock ? '🧪 mock' : `🟢 ${model}`}
+            {latency && <span className="num stt-latency"> · {latency}</span>}
+          </span>
+          {/* Parser pill */}
+          {parserSource && (
+            <span className={`stt-pill${parserSource === 'llm' ? ' stt-pill--live' : ' stt-pill--mock'}`}>
+              {parserSource === 'llm' ? '🧠 Gemini' : '⚙️ regex'}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* transcript */}
@@ -40,8 +51,8 @@ export default function ResultCard({ result, onReplay }) {
 
       {/* parsed chips */}
       <div className="chip-row">
-        {command?.action  && <span className={`chip ${actionColor}`}>{command.action}</span>}
-        {command?.product && <span className="chip chip--product">{command.product}</span>}
+        {command?.action   && <span className={`chip ${actionColor}`}>{command.action}</span>}
+        {command?.product  && <span className="chip chip--product">{command.product}</span>}
         {command?.quantity != null && (
           <span className="chip chip--qty"><span className="num">{command.quantity}</span> units</span>
         )}

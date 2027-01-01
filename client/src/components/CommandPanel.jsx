@@ -17,7 +17,7 @@ function fmt(s) {
 
 export default function CommandPanel({ onResult, loading }) {
   const [text, setText] = useState('');
-  const { recording, elapsed, startRecording, stopRecording } = useRecorder();
+  const { recording, elapsed, converting, startRecording, stopRecording } = useRecorder();
 
   async function handleText(e) {
     e.preventDefault();
@@ -55,6 +55,7 @@ export default function CommandPanel({ onResult, loading }) {
             <span className="rec-timer num">{fmt(elapsed)}</span>
           </span>
         )}
+        {converting && <span className="rec-status">⏳ Encoding…</span>}
       </div>
 
       {/* ── divider ── */}

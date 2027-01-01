@@ -5,7 +5,8 @@ import multer from 'multer';
 import fs from 'node:fs';
 import db from './db.js';
 import { transcribeAudio } from './services/gnani.js';
-import { parseCommand } from './services/parser.js';
+import { parseCommand }    from './services/parser.js';
+import { parseWithLLM }    from './services/llmParser.js';
 
 const app = express();
 app.use(cors());
@@ -19,6 +20,18 @@ function safeUnlink(path) {
   try {
     if (path && fs.existsSync(path)) fs.unlinkSync(path);
   } catch (_) {}
+}
+
+// ── intent parsing: LLM first, regex fallback ────────────────────────────────
+async function resolveCommand(transcript) {
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      return await parseWithLLM(transcript);
+    } catch (err) {
+      console.warn('LLM parser failed, falling back to regex:', err.message);
+    }
+  }
+  return parseCommand(transcript);
 }
 
 // ── routes ───────────────────────────────────────────────────────────────────
@@ -67,7 +80,7 @@ app.post('/api/voice-command', upload.single('audio_file'), async (req, res) => 
       transcript = sttMeta.transcript;
     }
 
-    const command = parseCommand(transcript);
+    const command = await resolveCommand(transcript);
     if (!command.action || !command.product) {
       return res.json({
         success: false,

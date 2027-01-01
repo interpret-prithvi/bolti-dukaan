@@ -343,6 +343,13 @@ body {
   flex-wrap: wrap;
 }
 
+.receipt-pills {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  flex-wrap: wrap;
+}
+
 .receipt-title {
   font-size: .72rem;
   font-weight: 700;
