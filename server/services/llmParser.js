@@ -1,13 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const KNOWN_PRODUCTS = ['rice', 'sugar', 'milk', 'oil'];
-
-// Minimal prompt — fewer tokens = faster response
-const PROMPT_PREFIX =
-  `Kirana shop voice command. Extract intent. Known products: rice, sugar, milk, oil.\n` +
-  `Reply with ONLY JSON: {"action":"sale|restock|check|unknown","product":"<name or null>","quantity":<int>}\n` +
-  `Command: `;
-
 let model = null;
 
 function getModel() {
@@ -16,35 +8,45 @@ function getModel() {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     model = genAI.getGenerativeModel({
       model: 'gemini-3.5-flash-lite',
-      generationConfig: {
-        maxOutputTokens: 60,
-        temperature: 0,
-      },
+      generationConfig: { maxOutputTokens: 120, temperature: 0 },
     });
   }
   return model;
 }
 
-// Hard timeout — falls back to regex if Gemini takes > 8 s
 function withTimeout(promise, ms) {
-  const timer = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error(`LLM timeout after ${ms}ms`)), ms)
-  );
-  return Promise.race([promise, timer]);
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`LLM timeout ${ms}ms`)), ms)),
+  ]);
 }
 
-export async function parseWithLLM(transcript) {
-  const m      = getModel();
-  const prompt = PROMPT_PREFIX + `"${transcript}"`;
+// inventory = [{ name, stock, unit }]
+export async function parseWithLLM(transcript, inventory = []) {
+  const m = getModel();
 
-  const result = await withTimeout(m.generateContent(prompt), 8000);
-  const raw    = result.response.text().trim()
+  const stockLines = inventory
+    .map((p) => `  - ${p.name}: ${p.stock} ${p.unit} in stock`)
+    .join('\n');
+
+  const prompt =
+    `You are a voice assistant for a kirana shop. The shopkeeper just said something.\n` +
+    `Current inventory:\n${stockLines}\n\n` +
+    `Command: "${transcript}"\n\n` +
+    `Extract the intent and reply naturally in 1 short sentence (in the same language as the command).\n` +
+    `Return ONLY valid JSON:\n` +
+    `{"action":"sale|restock|check|unknown","product":"rice|sugar|milk|oil|null","quantity":<int>,"reply":"<your natural confirmation sentence>"}`;
+
+  const result  = await withTimeout(m.generateContent(prompt), 8000);
+  const raw     = result.response.text().trim()
     .replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
 
   const parsed   = JSON.parse(raw);
+  const PRODUCTS = ['rice', 'sugar', 'milk', 'oil'];
   const action   = ['sale', 'restock', 'check'].includes(parsed.action) ? parsed.action : null;
-  const product  = KNOWN_PRODUCTS.includes(parsed.product) ? parsed.product : null;
+  const product  = PRODUCTS.includes(parsed.product) ? parsed.product : null;
   const quantity = Number.isInteger(parsed.quantity) && parsed.quantity > 0 ? parsed.quantity : 1;
+  const reply    = typeof parsed.reply === 'string' ? parsed.reply : null;
 
-  return { action, product, quantity, _source: 'llm' };
+  return { action, product, quantity, reply, _source: 'llm' };
 }
