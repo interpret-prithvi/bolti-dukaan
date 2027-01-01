@@ -99,11 +99,60 @@ body {
   padding-bottom: .5rem;
 }
 
-/* ── command panel ───────────────────────────────────────── */
+/* ── how it works ────────────────────────────────────────── */
+.how-it-works {
+  display: flex; flex-direction: column; gap: .55rem;
+  margin-bottom: .3rem;
+}
+
+.how-card {
+  display: flex; align-items: flex-start; gap: .75rem;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: .7rem .85rem;
+  transition: background .15s;
+}
+.how-card:hover { background: #EDE8DC; }
+
+.how-step {
+  font-family: var(--num);
+  font-size: .65rem; font-weight: 800;
+  color: var(--terra); letter-spacing: .06em;
+  flex-shrink: 0; margin-top: .1rem;
+  min-width: 20px;
+}
+.how-icon  { font-size: 1.2rem; flex-shrink: 0; line-height: 1.2; }
+.how-body  { display: flex; flex-direction: column; gap: .15rem; }
+.how-heading {
+  font-size: .78rem; font-weight: 700; color: var(--ink);
+  letter-spacing: .01em;
+}
+.how-text  { font-size: .75rem; color: var(--muted); line-height: 1.5; }
+
+/* ── mic hint + examples ─────────────────────────────────── */
+.mic-hint {
+  font-size: .78rem; color: var(--muted); text-align: center;
+  font-style: italic; margin-bottom: .4rem;
+}
+.mic-examples {
+  display: flex; align-items: center; gap: .4rem;
+  flex-wrap: wrap; justify-content: center;
+  margin-top: .5rem;
+}
+.mic-eg {
+  font-size: .72rem; font-style: italic;
+  color: var(--muted); background: var(--canvas);
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: .2rem .6rem;
+}
+.mic-eg-sep { color: var(--border); font-size: .8rem; }
+
+/* ── mic FAB ─────────────────────────────────────────────── */
 .cmd-panel { display: flex; flex-direction: column; gap: .9rem; }
 
 /* FAB mic button */
-.mic-center { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.mic-center { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
 
 .mic-fab {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
