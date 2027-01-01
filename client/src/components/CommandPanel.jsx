@@ -27,9 +27,9 @@ export default function CommandPanel({ onResult, loading }) {
   async function handleMic() {
     if (recording) {
       const res = await stopRecording();
-      if (res) await onResult({ type: 'audio', value: res.blob, filename: res.filename });
+      if (res?.transcript) await onResult({ type: 'text', value: res.transcript });
     } else {
-      await startRecording();
+      startRecording();
     }
   }
 
