@@ -111,7 +111,7 @@ export default function App() {
         </div>
         <div className="topbar-meta">
           <span className="server-pill num">{SERVER}</span>
-          <span className="model-pill">whisper-1 · nova</span>
+          <span className="model-pill">gnani · gemini</span>
         </div>
         <button
           className={`mute-toggle${muted ? ' mute-toggle--off' : ''}`}

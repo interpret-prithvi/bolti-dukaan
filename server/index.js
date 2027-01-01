@@ -4,10 +4,9 @@ import cors from 'cors';
 import multer from 'multer';
 import fs from 'node:fs';
 import db from './db.js';
-import { transcribeWithWhisper } from './services/whisper.js';
-import { parseWithLLM }          from './services/llmParser.js';
-import { parseCommand }           from './services/parser.js';
-import { speakWithOpenAI }        from './services/tts.js';
+import { transcribeAudio } from './services/gnani.js';
+import { parseWithLLM }   from './services/llmParser.js';
+import { parseCommand }   from './services/parser.js';
 
 const app = express();
 app.use(cors());
@@ -20,11 +19,9 @@ const upload = multer({ dest: 'uploads/' });
 function safeUnlink(path) {
   try { if (path && fs.existsSync(path)) fs.unlinkSync(path); } catch (_) {}
 }
-
 function getInventory() {
   return db.prepare('SELECT * FROM products ORDER BY name').all();
 }
-
 function getHistory() {
   return db.prepare(`
     SELECT t.id, t.action, t.quantity, t.transcript, t.created_at,
@@ -38,31 +35,23 @@ function getHistory() {
 // LLM-first, regex fallback
 async function resolveCommand(transcript, inventory) {
   if (process.env.GEMINI_API_KEY) {
-    try {
-      return await parseWithLLM(transcript, inventory);
-    } catch (err) {
-      console.warn('LLM failed, using regex fallback:', err.message);
-    }
+    try { return await parseWithLLM(transcript, inventory); }
+    catch (err) { console.warn('LLM failed, regex fallback:', err.message); }
   }
   return parseCommand(transcript);
 }
 
 // ── routes ────────────────────────────────────────────────────────────────────
 
-app.get('/api/inventory', (_req, res) => {
-  res.json(getInventory());
-});
+app.get('/api/inventory',    (_req, res) => res.json(getInventory()));
+app.get('/api/transactions', (_req, res) => res.json(getHistory()));
 
-app.get('/api/transactions', (_req, res) => {
-  res.json(getHistory());
-});
-
-// Standalone transcribe — Whisper only, no DB writes
+// Standalone transcribe — Gnani STT only, no DB writes
 app.post('/api/transcribe', upload.single('audio_file'), async (req, res) => {
   const tempPath = req.file?.path;
   try {
     if (!req.file) return res.status(400).json({ error: 'Provide audio_file' });
-    const result = await transcribeWithWhisper(tempPath, req.file.originalname);
+    const result = await transcribeAudio(tempPath, req.file.originalname);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -71,7 +60,8 @@ app.post('/api/transcribe', upload.single('audio_file'), async (req, res) => {
   }
 });
 
-// Main voice command — STT → Gemini → SQLite → TTS audio response
+// Main voice command — Gnani STT → Gemini intent → SQLite → response
+// TTS is handled browser-side (speechSynthesis) — no OpenAI credits needed
 app.post('/api/voice-command', upload.single('audio_file'), async (req, res) => {
   const tempPath = req.file?.path;
   try {
@@ -81,11 +71,11 @@ app.post('/api/voice-command', upload.single('audio_file'), async (req, res) => 
 
     if (!transcript) {
       if (!req.file) return res.status(400).json({ error: 'Provide audio_file or text' });
-      sttMeta    = await transcribeWithWhisper(tempPath, req.file.originalname);
+      sttMeta    = await transcribeAudio(tempPath, req.file.originalname);
       transcript = sttMeta.transcript;
     }
 
-    // 2. Parse intent (LLM with live inventory context)
+    // 2. Parse intent — Gemini with live DB context, regex fallback
     const inventory = getInventory();
     const command   = await resolveCommand(transcript, inventory);
 
@@ -120,25 +110,13 @@ app.post('/api/voice-command', upload.single('audio_file'), async (req, res) => 
       if (!message) message = `Added ${command.quantity} ${item.unit} of ${item.name}. New stock: ${nextStock}.`;
     }
 
-    // 4. TTS — generate audio and send as base64 alongside JSON
-    let audioBase64 = null;
-    if (process.env.OPENAI_API_KEY) {
-      try {
-        const audioBuf = await speakWithOpenAI(message);
-        audioBase64 = audioBuf.toString('base64');
-      } catch (err) {
-        console.warn('TTS failed:', err.message);
-      }
-    }
-
     res.json({
       success: true,
       transcript,
       command,
       message,
-      audio: audioBase64,          // base64 mp3 — client plays this
       inventory: getInventory(),
-      history: getHistory(),
+      history:   getHistory(),
       sttMeta,
     });
 
