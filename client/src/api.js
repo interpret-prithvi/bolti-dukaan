@@ -12,6 +12,12 @@ export async function fetchTransactions() {
   return res.json();
 }
 
+export async function fetchSuggestions() {
+  const res = await fetch(`${BASE}/api/suggestions`);
+  if (!res.ok) throw new Error('Failed to fetch suggestions');
+  return res.json();
+}
+
 export async function sendTextCommand(text) {
   const form = new FormData();
   form.append('text', text);

@@ -29,7 +29,7 @@ export async function parseWithLLM(transcript, inventory = []) {
   const m = getModel();
 
   const stockLines = inventory
-    .map((p) => `  - ${p.name}: ${p.stock} ${p.unit}`)
+    .map((p) => `  - ${p.name}: ${p.stock}/${p.capacity ?? '?'} ${p.unit} (${p.capacity ? Math.round((p.stock/p.capacity)*100) : '?'}% full)`)
     .join('\n');
 
   const prompt =

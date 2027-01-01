@@ -46,6 +46,49 @@ async function resolveCommand(transcript, inventory) {
 app.get('/api/inventory',    (_req, res) => res.json(getInventory()));
 app.get('/api/transactions', (_req, res) => res.json(getHistory()));
 
+// AI-powered shelf suggestions
+app.get('/api/suggestions', async (_req, res) => {
+  try {
+    const inventory = getInventory();
+    const suggestions = inventory.map((p) => {
+      const pct      = p.capacity > 0 ? (p.stock / p.capacity) * 100 : 100;
+      const needed   = Math.max(0, p.capacity - p.stock);
+      let status, suggestion;
+
+      if (pct === 0) {
+        status = 'empty';
+        suggestion = `Out of stock! Order ${needed} ${p.unit} immediately.`;
+      } else if (pct <= 20) {
+        status = 'critical';
+        suggestion = `Critical — restock ${needed} ${p.unit} to fill shelf.`;
+      } else if (pct <= 50) {
+        status = 'low';
+        suggestion = `Running low — restock ${needed} ${p.unit} soon.`;
+      } else if (pct <= 80) {
+        status = 'good';
+        suggestion = `Good — ${needed} ${p.unit} needed to top up.`;
+      } else if (pct >= 100) {
+        status = 'full';
+        suggestion = `Shelf full.`;
+      } else {
+        status = 'high';
+        suggestion = `Well stocked — only ${needed} ${p.unit} to go.`;
+      }
+
+      return {
+        ...p,
+        pct:        Math.round(pct),
+        needed,
+        status,
+        suggestion,
+      };
+    });
+    res.json(suggestions);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Standalone transcribe — Gnani STT only, no DB writes
 app.post('/api/transcribe', upload.single('audio_file'), async (req, res) => {
   const tempPath = req.file?.path;

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { fetchInventory, fetchTransactions, sendTextCommand, sendAudioCommand } from './api';
+import { fetchInventory, fetchTransactions, fetchSuggestions, sendTextCommand, sendAudioCommand } from './api';
 import { useSpeech } from './hooks/useSpeech';
 import InventoryTable     from './components/InventoryTable';
 import TransactionHistory from './components/TransactionHistory';
@@ -28,15 +28,19 @@ export default function App() {
   const [result,     setResult]     = useState(null);
   const [loading,    setLoading]    = useState(false);
   const [tab,        setTab]        = useState('inventory');
-  const [model,      setModel]      = useState('—');
-  const [updatedId,  setUpdatedId]  = useState(null);
   const [muted,      setMuted]      = useState(false);
+  const [updatedId,  setUpdatedId]  = useState(null);
   const { speak, toggleMute: toggleBrowserMute } = useSpeech();
   const lastResultRef = useRef(null);
   const audioRef      = useRef(null);
 
   const loadInventory = useCallback(async () => {
-    try { setInventory(await fetchInventory()); } catch (_) {}
+    try {
+      const data = await fetchSuggestions();   // enriched with status + suggestion
+      setInventory(data);
+    } catch (_) {
+      try { setInventory(await fetchInventory()); } catch (__) {}
+    }
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -78,8 +82,14 @@ export default function App() {
         if (hit) setUpdatedId(hit.id);
       }
 
-      if (res.inventory) setInventory(res.inventory);
-      else loadInventory();
+      if (res.inventory) {
+        // re-fetch suggestions (enriched) instead of using raw inventory from response
+        try {
+          setInventory(await fetchSuggestions());
+        } catch {
+          setInventory(res.inventory);
+        }
+      } else loadInventory();
 
       if (res.history) setHistory(res.history);
       else loadHistory();
