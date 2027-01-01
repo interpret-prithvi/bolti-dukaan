@@ -74,9 +74,6 @@ export default function App() {
 
       playResponse(res);
 
-      if (res.sttMeta?.model) setModel(res.sttMeta.model);
-      else setModel('whisper-1');
-
       if (res.command?.product && res.inventory) {
         const hit = res.inventory.find((p) => p.name === res.command.product);
         if (hit) setUpdatedId(hit.id);
