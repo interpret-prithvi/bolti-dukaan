@@ -15,7 +15,13 @@ function fmt(s) {
 
 export default function CommandPanel({ onResult, loading }) {
   const [text, setText] = useState('');
-  const { recording, converting, elapsed, micError, startRecording, stopRecording } = useRecorder();
+
+  // onTranscript fires automatically when browser finishes hearing speech
+  const { recording, elapsed, micError, startRecording, stopRecording } = useRecorder(
+    (transcript) => {
+      if (transcript) onResult({ type: 'text', value: transcript });
+    }
+  );
 
   async function handleText(e) {
     e.preventDefault();
@@ -24,39 +30,33 @@ export default function CommandPanel({ onResult, loading }) {
     setText('');
   }
 
-  async function handleMic() {
-    if (recording) {
-      const res = await stopRecording();
-      if (res?.transcript) await onResult({ type: 'text', value: res.transcript });
-    } else {
-      startRecording();
-    }
+  function handleMic() {
+    if (recording) stopRecording();
+    else startRecording();
   }
 
-  const busy = loading || converting;
+  const busy = loading;
 
   return (
     <div className="cmd-panel">
 
-      {/* ── mic FAB — always at top ── */}
+      {/* ── mic FAB ── */}
       <div className="mic-center">
         <div className="mic-hint">
-          {recording ? '🔴 Listening… tap to stop' : 'Tap · speak your command · tap to stop'}
+          {recording
+            ? '🔴 Listening… speak now, auto-submits when you stop'
+            : 'Tap · speak · auto-submits when done'}
         </div>
 
         <button
-          className={`mic-fab${recording ? ' mic-fab--rec' : ''}${converting ? ' mic-fab--enc' : ''}`}
+          className={`mic-fab${recording ? ' mic-fab--rec' : ''}`}
           onClick={handleMic}
           disabled={busy}
-          aria-label={recording ? 'Stop recording' : 'Start recording'}
+          aria-label={recording ? 'Stop' : 'Speak'}
         >
-          {converting
-            ? <span className="fab-icon">⏳</span>
-            : recording
-            ? <span className="fab-icon">⏹</span>
-            : <span className="fab-icon">🎙</span>}
+          <span className="fab-icon">{recording ? '⏹' : '🎙'}</span>
           <span className="fab-label">
-            {converting ? 'Encoding…' : recording ? `Stop  ${fmt(elapsed)}` : 'Speak'}
+            {recording ? `Stop  ${fmt(elapsed)}` : 'Speak'}
           </span>
         </button>
 

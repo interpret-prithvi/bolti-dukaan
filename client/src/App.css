@@ -269,6 +269,7 @@ body {
 }
 .receipt--warn  { border-left-color: var(--saffron); }
 .receipt--error { border-left-color: var(--terra); }
+.receipt--info  { border-left-color: #0369A1; }
 
 .receipt-head {
   display: flex; align-items: center;

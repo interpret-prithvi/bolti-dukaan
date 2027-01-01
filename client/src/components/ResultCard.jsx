@@ -12,32 +12,22 @@ export default function ResultCard({ result, onReplay }) {
     );
   }
 
-  const model   = sttMeta?.model ?? 'text-input';
-  const isMock  = model.includes('mock');
-  const latency = sttMeta?.end_to_end_latency
-    ? `${Math.round(sttMeta.end_to_end_latency * 1000)}ms`
-    : null;
-
-  const parserSource = command?._source; // 'llm' | 'regex' | undefined
-
-  const actionColor = {
+  const parserSource = command?._source;
+  const actionColor  = {
     sale:    'chip--sale',
     restock: 'chip--restock',
     check:   'chip--check',
+    lowest:  'chip--check',
+    summary: 'chip--check',
   }[command?.action] ?? '';
 
   return (
-    <div className={`receipt${success ? '' : ' receipt--warn'}`}>
-      {/* header row */}
+    <div className={`receipt${success ? '' : ' receipt--info'}`}>
+      {/* header */}
       <div className="receipt-head">
-        <span className="receipt-title">Last command</span>
+        <span className="receipt-title">Response</span>
         <div className="receipt-pills">
-          {/* STT pill */}
-          <span className={`stt-pill${isMock ? ' stt-pill--mock' : ' stt-pill--live'}`}>
-            {isMock ? '🧪 mock' : `🟢 ${model}`}
-            {latency && <span className="num stt-latency"> · {latency}</span>}
-          </span>
-          {/* Parser pill */}
+          <span className="stt-pill stt-pill--live">🌐 browser STT</span>
           {parserSource && (
             <span className={`stt-pill${parserSource === 'llm' ? ' stt-pill--live' : ' stt-pill--mock'}`}>
               {parserSource === 'llm' ? '🧠 Gemini' : '⚙️ regex'}
@@ -47,29 +37,26 @@ export default function ResultCard({ result, onReplay }) {
       </div>
 
       {/* transcript */}
-      <p className="receipt-transcript">&#8220;{transcript}&#8221;</p>
+      {transcript && (
+        <p className="receipt-transcript">&#8220;{transcript}&#8221;</p>
+      )}
 
-      {/* parsed chips */}
-      <div className="chip-row">
-        {command?.action   && <span className={`chip ${actionColor}`}>{command.action}</span>}
-        {command?.product  && <span className="chip chip--product">{command.product}</span>}
-        {command?.quantity != null && (
-          <span className="chip chip--qty"><span className="num">{command.quantity}</span> units</span>
-        )}
-      </div>
+      {/* chips — only for action commands */}
+      {(command?.action || command?.product) && (
+        <div className="chip-row">
+          {command?.action  && <span className={`chip ${actionColor}`}>{command.action}</span>}
+          {command?.product && <span className="chip chip--product">{command.product}</span>}
+          {command?.quantity != null && command?.action !== 'check' && command?.action !== 'lowest' && command?.action !== 'summary' && (
+            <span className="chip chip--qty"><span className="num">{command.quantity}</span> units</span>
+          )}
+        </div>
+      )}
 
-      {/* confirmation */}
+      {/* the actual answer — always show this */}
       {message && (
         <div className="receipt-msg">
           <span className="receipt-msg-text">{message}</span>
-          <button
-            className="replay-btn"
-            onClick={onReplay}
-            title="Replay voice"
-            aria-label="Replay confirmation"
-          >
-            🔊
-          </button>
+          <button className="replay-btn" onClick={onReplay} title="Replay">🔊</button>
         </div>
       )}
     </div>
