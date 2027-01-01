@@ -79,6 +79,17 @@ app.post('/api/voice-command', upload.single('audio_file'), async (req, res) => 
     const inventory = getInventory();
     const command   = await resolveCommand(transcript, inventory);
 
+    // Inventory-wide queries (lowest / summary) — Gemini already answered in reply
+    if (command.action === 'lowest' || command.action === 'summary') {
+      return res.json({
+        success: true, transcript, command,
+        message: command.reply || 'Here is the inventory overview.',
+        inventory: getInventory(),
+        history:   getHistory(),
+        sttMeta,
+      });
+    }
+
     if (!command.action || !command.product) {
       return res.json({
         success: false, transcript, command,
